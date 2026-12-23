@@ -1,2 +1,2 @@
-import * as THREE from 'three';
-export async function loadModel(n,base='./'){const b=await(await fetch(`${base}public/models/${n}.bin`)).arrayBuffer();const[v,i]=new Uint32Array(b,0,2);const g=new THREE.BufferGeometry();let o=8;const f=(k,c)=>{g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(b,o,v*c),c));o+=v*c*4};f('position',3);f('normal',3);f('aC',2);g.setIndex(new THREE.BufferAttribute(new Uint32Array(b,o,i),1));return g}
+import * as THREE from 'three';import{bin}from'./assets.js';import{mesh}from'./unpack.js';
+export async function loadModel(n){const{P,N,A,I}=mesh(await bin(`models/${n}.z`)),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('aC',new THREE.BufferAttribute(A,2));g.setIndex(new THREE.BufferAttribute(I,1));return g}

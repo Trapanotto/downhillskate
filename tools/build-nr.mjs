@@ -1,5 +1,5 @@
 // packs normal XY (red, green) and roughness (blue) into one texture: node tools/build-nr.mjs
-import{execFileSync as X}from'child_process';import fs from'fs';const out='public/tex/',R='assets_src/rough/',N='assets_src/nor/';
+import{execFileSync as X}from'child_process';import fs from'fs';const out='assets_src/raw/tex/',R='assets_src/rough/',N='assets_src/nor/';
 for(const f of fs.readdirSync(N).filter(f=>/_nor\.jpg$/.test(f))){const n=f.replace('_nor.jpg','');if(/bark/.test(n))continue;if(!fs.existsSync(R+n+'_rough.jpg')){console.log('no roughness',n);continue}
  X('ffmpeg',['-v','error','-y','-i',N+f,'-i',R+n+'_rough.jpg','-filter_complex','[0]scale=2048:2048,format=gbrp,extractplanes=g+r[g][r];[1]scale=2048:2048,format=gbrp,extractplanes=g[b];[g][b][r]mergeplanes=0x001020:gbrp,format=yuvj444p','-q:v',/Grass|leaves/.test(n)?'6':'4','-update','1',out+n+'_nr.jpg']);
  const px=X('ffmpeg',['-v','error','-i',out+n+'_nr.jpg','-vf','scale=64:64:flags=area,format=rgb24','-f','rawvideo','-']);let s=[0,0,0];for(let i=0;i<px.length;i++)s[i%3]+=px[i];console.log(n.padEnd(26),(fs.statSync(out+n+'_nr.jpg').size/1e6).toFixed(2)+' MB','mean nx,ny,rough',s.map(v=>(v/px.length*3/255).toFixed(3)).join(' '))}

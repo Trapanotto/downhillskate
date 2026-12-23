@@ -14,8 +14,8 @@ export class Sim{constructor(R){this.R=R;this.a={};this.st=D0();this.cars=[];thi
   // --- push off
   if(S.v<6.2&&!end&&(inp.push||inp.tuck)&&S.push<0&&A.g>-.05){S.push=0;S.pushes++}
   let acc=0;if(S.push>=0){const p=S.push;if(p>.34&&p<.66)acc+=6.4*Math.max(.15,1-S.v/7.5);if(p<.36&&p+dt/.92>=.36)S.ev.push('foot');S.push+=dt/.92;if(S.push>=1)S.push=(S.v<5.6&&(inp.push||inp.tuck))?0:-1}
-  // --- slide: which way the board is thrown follows the lean, or the road's own curve
-  if(sliding&&!(S.sT>0)){if(S.slide<.3)S.side=Math.abs(want)>.12?Math.sign(want):Math.abs(A.k)>.002?Math.sign(A.k):(S.side||1);S.slides++;S.ev.push('slide')}
+  // --- slide: which way the board is thrown follows the lean
+  if(sliding&&!(S.sT>0)){if(S.slide<.3)S.side=Math.abs(want)>.12?Math.sign(want):Math.abs(S.lean)>.04?Math.sign(S.lean):(S.side||1);S.slides++;S.ev.push('slide')}
   const bite=clamp((S.v-3)/6);
   // the board keeps coming round while the wheels are loose: faster when you lean into it, slower when you steer out of it.
   // let go early and it hooks up clean; let go late and it snaps; never let go and it goes past sideways
@@ -26,17 +26,17 @@ export class Sim{constructor(R){this.R=R;this.a={};this.st=D0();this.cars=[];thi
   ease('yaw',S.slide*S.side*(.72+.36*Math.abs(S.lean)+.58*S.ang)*bite,9);
   // --- longitudinal
   const slope=A.g*Math.cos(S.rel);const c=lerp(lerp(.0021,.00096,S.tuck),.0044,S.brake);
-  acc+=G*1.60*slope-.14-c*S.v*S.v-S.brake*(S.v>1?(S.v<9?2.9:1.25):0)-S.slide*bite*(5.2+1.6*Math.abs(S.lean)+2.6*S.ang);if(end)acc-=2.6;
+  acc+=G*1.60*slope-.14-c*(1-.30*(S.draft||0))*S.v*S.v-S.brake*(S.v>1?(S.v<9?2.9:1.25):0)-S.slide*bite*(5.2+1.6*Math.abs(S.lean)+2.6*S.ang);if(end)acc-=2.6;
   S.v=Math.max(0,S.v+acc*dt);if(S.v<.05&&S.mode==='ride'&&S.push<0&&!inp.push&&!inp.tuck)S.v=0;
-  // --- lateral: lean sets lateral acceleration, grip caps it. The rider's hips follow the bend part of the way for you
+  // --- lateral: lean sets lateral acceleration, grip caps it. Nothing follows the road for you: no lean, no turn
   const grip=G*(lerp(.80,.70,S.tuck)+.42*S.slide*(1-.5*S.ang*S.ang)+A.bank*Math.sign(A.k||1)*Math.sign(S.lean||1)*.5);const v2=Math.max(S.v*S.v,9);
-  const help=A.k*.60*(1-.25*S.slide);const gm=grip/v2;let kap=S.lean*Math.min(.155,1.05*gm)+help;const ex=Math.abs(kap)-gm,over=ex>0;kap=clamp(kap,-gm,gm);S.latG=kap*S.v*S.v/G;
+  const gm=grip/v2;let kap=S.lean*Math.min(.155,1.05*gm);const ex=Math.abs(kap)-gm,over=ex>0;kap=clamp(kap,-gm,gm);S.latG=kap*S.v*S.v/G;
   if(over)S.v-=Math.min(1.2,ex*v2*.12)*dt; // scrubbing wide
   // --- speed wobble
   const jerk=Math.abs(S.lean-l0)/dt;S.wob+=(Math.max(0,S.v-24)*.015*jerk*(1-.45*S.tuck)+Math.max(0,S.v-31)*.012*(1-S.tuck)*.6)*dt*1.0;S.wob*=Math.exp(-dt*(.55+.7*S.tuck+1.6*S.slide+.9*S.brake));S.wob=clamp(S.wob,0,1.15);S.wph+=dt*(31+S.v*.25);
   const wz=S.wob*S.wob*Math.sin(S.wph);kap+=wz*.010;
   if(S.wob>=1.1&&S.v>18){this.crash('wobble');return}
-  const turn=kap*S.v;const fwd=S.v*Math.cos(S.rel)/(1-A.k*S.d);S.rel+=(turn-A.k*fwd)*dt;const quiet=1-clamp(Math.abs(want)*2.2);S.rel*=Math.exp(-dt*(.18+1.25*quiet));S.rel=clamp(S.rel,-.9,.9);
+  const turn=kap*S.v;const fwd=S.v*Math.cos(S.rel)/(1-A.k*S.d);S.rel+=(turn-A.k*fwd)*dt;S.rel=clamp(S.rel,-.9,.9);
   S.s+=fwd*dt;S.dist+=S.v*dt;S.d+=S.v*Math.sin(S.rel)*dt;S.top=Math.max(S.top,S.v);
   // --- edges
   const sg=S.d>0?1:-1,lim=HW-.20+.55*apron(S.s,sg);const out=Math.abs(S.d)-lim;if(out>0){const vl=S.v*Math.sin(S.rel)*sg;const hard=railAt(S.s,sg)||wallAt(S.s,sg)[0]||sg>0;
@@ -47,5 +47,5 @@ export class Sim{constructor(R){this.R=R;this.a={};this.st=D0();this.cars=[];thi
   this.traffic(dt);for(const c of this.cars){const ds=Math.abs(c.s-S.s),dd=Math.abs(c.d-S.d);if(ds<2.55&&dd<1.22&&!(S.grace>0)){this.crash('car');return}if(!c.near&&c.s-S.s<14&&c.s>S.s){c.near=1;S.ev.push(dd<1.9?'close':'pass')}if(!c.horn&&c.s-S.s<75&&c.s-S.s>10&&S.d<-.35){c.horn=1;S.ev.push('horn')}}
   if(S.s>=FINISH&&S.mode==='ride'){S.mode='end';S.ev.push('finish')}
   if(S.mode==='end'&&S.s>FINISH+225)S.v=0}
- crash(why){const S=this.st;S.mode='bail';S.bail=0;S.bs=S.s;S.bv=S.v;S.why=why;S.falls++;S.push=-1;S.cp=planCrash(S.v,why);S.hit=why==='car'?7:why==='wall'?2.2:0;S.sT=0;S.cs=why==='car'?1:why==='spin'?S.side:why==='high'?-S.side:Math.abs(S.rel)>.01?Math.sign(S.rel):Math.sign(S.lean)||1;if(why==='car')S.d=Math.max(S.d,.6);S.ev.push('bail')}
+ crash(why){const S=this.st;S.mode='bail';S.bail=0;S.bs=S.s;S.bv=S.v;S.why=why;S.falls++;S.push=-1;S.cp=planCrash(S.v,why);S.hit=why==='car'?7:why==='wall'?2.2:why==='ram'?1.5:0;S.sT=0;S.cs=why==='car'?1:why==='spin'?S.side:why==='high'?-S.side:Math.abs(S.rel)>.01?Math.sign(S.rel):Math.sign(S.lean)||1;if(why==='car')S.d=Math.max(S.d,.6);S.ev.push('bail')}
  traffic(dt){const S=this.st;while(this.sched.length&&S.s>this.sched[0]){const s0=this.sched.shift();if(S.s-s0<60)this.cars.push({s:S.s+330,d:-1.72,v:13.5+this.rnd()*3,kind:this.rnd()*3|0,col:this.rnd()*5|0})}for(const c of this.cars){const k=Math.abs(at(this.R,c.s-14,this.b||={}).k);const vt=Math.min(15.5,Math.sqrt(3.4/Math.max(k,.004)));c.v+=clamp(vt-c.v,-4*dt,2*dt);c.s-=c.v*dt}this.cars=this.cars.filter(c=>c.s>S.s-60&&c.s>8)}}

@@ -1,4 +1,4 @@
-import * as THREE from 'three';import{U,mat,T}from'./glsl.js';
+import * as THREE from 'three';import{U,mat,T}from'./glsl.js';import{bin,json,planes,LITE}from'./assets.js';import{grid,trees,stepD,stepH}from'./unpack.js';
 // shared ground colour: used by terrain patches, verge strips and as root colour for grass
 export const GROUND=/*glsl*/`
 uniform sampler2D uG1,uG1n,uG2,uLeaf,uLeafn,uRock,uRockn,uFarC;uniform vec4 uFarB;
@@ -30,11 +30,11 @@ vec3 groundAlb(vec3 wp,vec3 n,vec4 cov,float d,out vec3 nn,out float ao){vec2 p=
 `;
 export const gu=()=>({uG1:{value:gT.a},uG1n:{value:gT.an},uG2:{value:gT.b},uLeaf:{value:gT.l},uLeafn:{value:gT.ln},uRock:{value:gT.r},uRockn:{value:gT.rn}});
 const gT={};
-export async function loadWorld(){const W=await(await fetch('public/data/world.json')).json();const f=async n=>(await fetch('public/data/'+n)).arrayBuffer();
- const[nh,nd,fh,nc,fc,tr]=await Promise.all(['near_h.bin','near_d.bin','far_h.bin','near_cover.bin','far_cover.bin','trees.bin'].map(f));
- W.nh=new Float32Array(nh);W.nd=new Float32Array(nd);W.fh=new Float32Array(fh);W.nc=new Uint8Array(nc);W.fc=new Uint8Array(fc);W.trees=new Float32Array(tr);
+export async function loadWorld(){const W=await json('data/world.json');
+ const[nr,fh,tr,nc,fc]=await Promise.all([bin('data/near.z'),bin('data/far.z'),bin('data/trees.z'),planes('data/near_cover.webp',W.CX,W.CZ),planes('data/far_cover.webp',W.F2,W.F2)]);
+ W.nd=grid(nr,0,W.NX,W.NZ,stepD);W.nh=grid(nr,W.NX*W.NZ*2,W.NX,W.NZ,(p,k)=>stepH(W.nd[k]));W.fh=grid(fh,0,W.FN,W.FN,()=>.1);W.nc=nc;W.fc=fc;W.trees=trees(tr);
  const rg=new Float32Array(W.NX*W.NZ*2);for(let i=0;i<W.NX*W.NZ;i++){rg[i*2]=W.nh[i];rg[i*2+1]=Math.min(60,Math.abs(W.nd[i]))}
- W.rg=rg;const D=(a,w,h,fmt,ty,mip)=>{const t=new THREE.DataTexture(a,w,h,fmt,ty);t.magFilter=THREE.LinearFilter;t.minFilter=mip?THREE.LinearMipmapLinearFilter:THREE.LinearFilter;t.generateMipmaps=!!mip;t.needsUpdate=true;t.anisotropy=mip?8:1;return t};
+ W.rg=rg;const D=(a,w,h,fmt,ty,mip)=>{const t=new THREE.DataTexture(a,w,h,fmt,ty);const L=LITE&&ty===THREE.FloatType?THREE.NearestFilter:THREE.LinearFilter;t.magFilter=L;t.minFilter=mip?THREE.LinearMipmapLinearFilter:L;t.generateMipmaps=!!mip;t.needsUpdate=true;t.anisotropy=mip?8:1;return t};
  U.uNear.value=D(rg,W.NX,W.NZ,THREE.RGFormat,THREE.FloatType);U.uFar.value=D(W.fh,W.FN,W.FN,THREE.RedFormat,THREE.FloatType);
  U.uCover.value=D(W.nc,W.CX,W.CZ,THREE.RGBAFormat,THREE.UnsignedByteType,1);U.uFarC.value=D(W.fc,W.F2,W.F2,THREE.RGBAFormat,THREE.UnsignedByteType,1);
  U.uNearB.value.set(W.x0,W.z0,(W.NX-1)*W.NC,(W.NZ-1)*W.NC);U.uFarB.value.set(W.fx0,W.fz0,(W.FN-1)*W.FC,(W.FN-1)*W.FC);
@@ -50,16 +50,16 @@ export class Terrain{constructor(scene,W){this.W=W;const Q=32,g=new THREE.Instan
   const sk=(l)=>{const b=v.length/3;l.forEach(([i,j])=>v.push(i,1,j));for(let k=0;k<Q;k++){const a=id(...l[k]),c=id(...l[k+1]);ix.push(a,b+k,c,c,b+k,b+k+1,a,c,b+k,c,b+k+1,b+k)}};const r=[...Array(Q+1).keys()];sk(r.map(i=>[i,0]));sk(r.map(i=>[i,Q]));sk(r.map(i=>[0,i]));sk(r.map(i=>[Q,i]));
   g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);this.max=1400;this.inst=new THREE.InstancedBufferAttribute(new Float32Array(this.max*4),4);this.inst.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aP',this.inst);
   this.geo=g;this.mat=mat({uniforms:gu(),vs:`in vec4 aP;uniform sampler2D uNear,uFar;uniform vec4 uFarB;out vec3 vW;out float vNb;
-  float fH(vec2 p){vec2 q=(p-uFarB.xy)/uFarB.zw*(vec2(textureSize(uFar,0))-1.);vec2 i=floor(q),f=q-i;f=f*f*(3.-2.*f)*.35+f*.65;return textureLod(uFar,(i+f+.5)/vec2(textureSize(uFar,0)),0.).r;}
+  float fH(vec2 p){vec2 q=(p-uFarB.xy)/uFarB.zw*(vec2(textureSize(uFar,0))-1.);vec2 i=floor(q),f=q-i;f=f*f*(3.-2.*f)*.35+f*.65;return bl(uFar,(i+f+.5)/vec2(textureSize(uFar,0))).r;}
   float nb(vec2 p){vec2 q=(p-uNearB.xy);vec2 e=min(q,uNearB.zw-q);return smoothstep(10.,120.,min(e.x,e.y));}
-  vec2 nH(vec2 p){vec2 s=vec2(textureSize(uNear,0));return textureLod(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s,0.).rg;}
+  vec2 nH(vec2 p){vec2 s=vec2(textureSize(uNear,0));return bl(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).rg;}
   void main(){float st=aP.z/32.;vec2 g=position.xz;vec2 p=aP.xy+g*st;float d=distance(vec3(p.x,uCam.y,p.y),uCam);float mo=clamp((d/aP.z-aP.w)/.7,0.,1.);
    g-=fract(g*.5)*2.*mo;p=aP.xy+g*st;float n=nb(p);float h=n<1.?fH(p):0.;if(n>0.){vec2 q=nH(p);h=mix(h,q.x,n);}
    h-=position.y*st*1.6;vW=vec3(p.x,h,p.y);vNb=n;gl_Position=projectionMatrix*(viewMatrix*vec4(vW,1.));}`,
   fs:GROUND+`uniform sampler2D uNear,uFar;in vec3 vW;in float vNb;
-  float fhh(vec2 p){return texture(uFar,((p-uFarB.xy)/uFarB.zw*(vec2(textureSize(uFar,0))-1.)+.5)/vec2(textureSize(uFar,0))).r;}
-  float nhh(vec2 p){vec2 s=vec2(textureSize(uNear,0));return texture(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).r;}
-  void main(){vec2 p=vW.xz;float d=distance(vW,uCam);if(vNb>.5){vec2 s=vec2(textureSize(uNear,0));if(texture(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).g<13.2)discard;}vec3 n=vec3(0,1,0);vec4 cf=texture(uFarC,(p-uFarB.xy)/uFarB.zw),c=cf;
+  float fhh(vec2 p){return bl(uFar,((p-uFarB.xy)/uFarB.zw*(vec2(textureSize(uFar,0))-1.)+.5)/vec2(textureSize(uFar,0))).r;}
+  float nhh(vec2 p){vec2 s=vec2(textureSize(uNear,0));return bl(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).r;}
+  void main(){vec2 p=vW.xz;float d=distance(vW,uCam);if(vNb>.5){vec2 s=vec2(textureSize(uNear,0));if(bl(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).g<13.2)discard;}vec3 n=vec3(0,1,0);vec4 cf=texture(uFarC,(p-uFarB.xy)/uFarB.zw),c=cf;
    if(vNb<1.){float e=24.;n=normalize(vec3(fhh(p-vec2(e,0))-fhh(p+vec2(e,0)),2.*e,fhh(p-vec2(0,e))-fhh(p+vec2(0,e))));}
    if(vNb>0.){float e=max(2.,d*.006);vec3 m=normalize(vec3(nhh(p-vec2(e,0))-nhh(p+vec2(e,0)),2.*e,nhh(p-vec2(0,e))-nhh(p+vec2(0,e))));n=normalize(mix(n,m,vNb));vec4 cn=coverAt(p);cn.a=mix(cn.a,cf.a,smoothstep(300.,900.,d));c=mix(cf,cn,vNb);}
    vec3 nn;float ao;vec3 a=groundAlb(vW,n,c,d,nn,ao);n=nn;c.a=mix(.22,1.,c.a);

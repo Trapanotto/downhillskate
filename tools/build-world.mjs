@@ -1,6 +1,6 @@
 import fs from 'fs';import{Worker,isMainThread,workerData,parentPort}from'node:worker_threads';import{gn,fbm,ridged,clamp,lerp,sstep,keys,mulberry}from'../src/noise.js';
 import{buildRoad,pos,bank,wallAt,WL,WR,FACE,HW}from'../src/road.js';
-const OUT=new URL('../public/data/',import.meta.url);const T0=Date.now(),log=(...a)=>console.log(((Date.now()-T0)/1000).toFixed(1),...a);
+const OUT=new URL('../assets_src/raw/data/',import.meta.url);const T0=Date.now(),log=(...a)=>console.log(((Date.now()-T0)/1000).toFixed(1),...a);
 const R=buildRoad();
 // valley axis = heavily smoothed road, extended both ways
 let ax=[];{const S=360;for(let s=0;s<R.N;s+=50){let X=0,Y=0,Z=0,W=0;for(let j=0;j<R.N;j+=10){const w=Math.exp(-(((j-s)/S)**2)/2);X+=R.x[j]*w;Y+=R.y[j]*w;Z+=R.z[j]*w;W+=w}ax.push([X/W,Y/W,Z/W,s])}}
