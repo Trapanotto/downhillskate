@@ -6,7 +6,7 @@ Downhill-Skateboarden aus der Ich-Perspektive: sechs Kilometer Schweizer Bergstr
 
 ![Startbild](preview.jpg)
 
-Das Spiel lädt beim ersten Start gut 110 MB und braucht einen Computer mit guter Grafikkarte und einen aktuellen Browser (Chrome oder Edge). Für Handys ist es nicht gemacht.
+Das Spiel lädt beim ersten Start gut 120 MB und braucht einen Computer mit guter Grafikkarte und einen aktuellen Browser (Chrome oder Edge). Für Handys ist es nicht gemacht.
 
 ## Steuerung
 
@@ -19,7 +19,7 @@ Das Spiel lädt beim ersten Start gut 110 MB und braucht einen Computer mit gute
 | R | Neustart |
 | Esc | Pause und Einstellungen |
 
-Maus und Gamepad gehen auch. Deine Bestzeit und dein Ghost bleiben nur in deinem Browser gespeichert.
+Stürze sind heftig und blutig; Blut lässt sich in den Einstellungen abschalten, ebenso die Grafikqualität senken. Maus und Gamepad gehen auch. Deine Bestzeit und dein Ghost bleiben nur in deinem Browser gespeichert.
 
 ## Lokal starten
 

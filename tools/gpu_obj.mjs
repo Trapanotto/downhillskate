@@ -1,0 +1,6 @@
+// node tools/gpu_obj.mjs : GPU milliseconds of the scene pass per material at 1440p
+import fs from'fs';const src=fs.readFileSync(new URL('./gpu.mjs',import.meta.url),'utf8');
+const ins=`G.r.render=rr;post.pass=op;G.scene.traverse(o=>{if(!o.isMesh)return;const f=o.material.fragmentShader||'';const nm=(/uFol/.test(f)?'trees':/uIa/.test(f)?'impostor':/meadow\\(vG/.test(f)?'grass':/groundAlb\\(vW,/.test(f)?'terrain':/uRkn/.test(f)?'wall':/uAn/.test(f)?'road':/partAt/.test(f)?'car':/uPln/.test(f)?'props':o.renderOrder===1?'sky':'m'+o.material.id);let q;const ob=o.onBeforeRender,oa=o.onAfterRender;o.onBeforeRender=function(...a){ob.apply(this,a);if(on&&G.r.getRenderTarget()===post.rt){q=gl.createQuery();gl.beginQuery(X.TIME_ELAPSED_EXT,q)}};o.onAfterRender=function(...a){if(q){gl.endQuery(X.TIME_ELAPSED_EXT);pend.push([nm,q]);q=null}oa.apply(this,a)}});
+const drain=`;
+const t=src.replace('const drain=',()=>ins).replaceAll('i<36','i<16').replaceAll('f=36','f=16').replace("for(const k in T){const m","for(const k in T){if(T[k].length>f){const w=T[k].length/f|0,r=[];for(let i=0;i<f;i++){let s=0;for(let j=0;j<w;j++)s+=T[k][i*w+j]||0;r.push(s)}T[k]=r}const m");
+fs.writeFileSync(new URL('./_g.mjs',import.meta.url),t);await import('./_g.mjs');fs.unlinkSync(new URL('./_g.mjs',import.meta.url));

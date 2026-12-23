@@ -1,11 +1,11 @@
 // Rider dynamics in road space. s: metres down the road, d: lateral (+right), rel: heading relative to the road
-import{at,HW,wallAt,railAt,apron,START,FINISH}from'./road.js';import{clamp,lerp,sstep,mulberry}from'./noise.js';
+import{at,HW,wallAt,railAt,apron,START,FINISH}from'./road.js';import{clamp,lerp,sstep,mulberry}from'./noise.js';import{planCrash}from'./crash.js';
 const G=9.81;export const D0=()=>({s:START,d:1.55,v:0,rel:0,lean:0,slide:0,side:1,yaw:0,tuck:0,brake:0,wob:0,wph:0,push:-1,pushes:0,mode:'ready',t:0,top:0,falls:0,bail:0,latG:0,scr:0,air:0,ev:[],scrape:0,crouch:0,rl:6.5,clean:0,slides:0,ang:0,sT:0,dist:0});
 export class Sim{constructor(R){this.R=R;this.a={};this.st=D0();this.cars=[];this.reset(1)}
  reset(seed=Date.now()){this.st=D0();this.rnd=mulberry(seed);this.cars=[];this.sched=[640,1180,1840,2300,2860,3230,4330,4800,5180].map(s=>s+(this.rnd()-.5)*160)}
  step(inp,dt){const S=this.st,R=this.R;S.t+=S.mode==='ride'||S.mode==='bail'?dt:0;const A=at(R,S.s,this.a);S.scrape=0;
   if(S.mode==='ready'){if(inp.push||inp.tuck){S.mode='ride';S.ev.push('go')}return}
-  if(S.mode==='bail'){S.bail+=dt;S.v=Math.max(0,S.v-8.2*dt);if(S.bail<.15)S.v*=Math.exp(-S.hit*dt);for(const k of['lean','slide','tuck','brake','yaw'])S[k]*=Math.exp(-7*dt);S.latG*=Math.exp(-7*dt);S.rel*=1-2*dt;S.s+=S.v*dt;S.d=clamp(S.d+Math.sin(S.rel)*S.v*dt,-3.05,3.05);if(S.bail>2.15){S.s=Math.max(START,S.bs-32);S.d=1.5;S.rel=0;S.v=clamp(S.bv*.55,5,13);S.mode='ride';S.bail=0;S.ang=S.sT=S.lean=S.slide=S.yaw=S.wob=S.latG=S.tuck=0;S.grace=2;S.ev.push('respawn');this.cars=this.cars.filter(c=>Math.abs(c.s-S.s)>160)}this.traffic(dt);return}
+  if(S.mode==='bail'){S.bail+=dt;S.v=Math.max(0,S.v-(S.bail<S.cp.t1?6.5:11.5)*dt);if(S.bail<.15)S.v*=Math.exp(-S.hit*dt);while(S.cp.k<S.cp.th.length&&S.bail>=S.cp.th[S.cp.k][0]){S.v*=1-.13*S.cp.th[S.cp.k][1];S.cp.k++;S.ev.push('thud')}for(const k of['lean','slide','tuck','brake','yaw'])S[k]*=Math.exp(-7*dt);S.latG*=Math.exp(-7*dt);S.rel*=1-2*dt;S.s+=S.v*dt;S.d=clamp(S.d+Math.sin(S.rel)*S.v*dt,-3.05,3.05);if(S.bail>S.cp.T){S.s=Math.max(START,S.bs-32);S.d=1.5;S.rel=0;S.v=clamp(S.bv*.55,5,13);S.mode='ride';S.bail=0;S.ang=S.sT=S.lean=S.slide=S.yaw=S.wob=S.latG=S.tuck=0;S.grace=2;S.ev.push('respawn');this.cars=this.cars.filter(c=>Math.abs(c.s-S.s)>160)}this.traffic(dt);return}
   const end=S.mode==='end';if(S.grace>0)S.grace-=dt;
   // --- body
   const ease=(k,t,r)=>{S[k]+=(t-S[k])*(1-Math.exp(-r*dt))};const sliding=inp.slide&&S.v>4&&!end;
@@ -47,5 +47,5 @@ export class Sim{constructor(R){this.R=R;this.a={};this.st=D0();this.cars=[];thi
   this.traffic(dt);for(const c of this.cars){const ds=Math.abs(c.s-S.s),dd=Math.abs(c.d-S.d);if(ds<2.55&&dd<1.22&&!(S.grace>0)){this.crash('car');return}if(!c.near&&c.s-S.s<14&&c.s>S.s){c.near=1;S.ev.push(dd<1.9?'close':'pass')}if(!c.horn&&c.s-S.s<75&&c.s-S.s>10&&S.d<-.35){c.horn=1;S.ev.push('horn')}}
   if(S.s>=FINISH&&S.mode==='ride'){S.mode='end';S.ev.push('finish')}
   if(S.mode==='end'&&S.s>FINISH+225)S.v=0}
- crash(why){const S=this.st;S.mode='bail';S.bail=0;S.bs=S.s;S.bv=S.v;S.why=why;S.falls++;S.push=-1;S.hit=why==='car'?7:why==='wall'?2.2:0;S.sT=0;S.cs=why==='car'?1:why==='spin'?S.side:why==='high'?-S.side:Math.abs(S.rel)>.01?Math.sign(S.rel):Math.sign(S.lean)||1;if(why==='car')S.d=Math.max(S.d,.6);S.ev.push('bail')}
+ crash(why){const S=this.st;S.mode='bail';S.bail=0;S.bs=S.s;S.bv=S.v;S.why=why;S.falls++;S.push=-1;S.cp=planCrash(S.v,why);S.hit=why==='car'?7:why==='wall'?2.2:0;S.sT=0;S.cs=why==='car'?1:why==='spin'?S.side:why==='high'?-S.side:Math.abs(S.rel)>.01?Math.sign(S.rel):Math.sign(S.lean)||1;if(why==='car')S.d=Math.max(S.d,.6);S.ev.push('bail')}
  traffic(dt){const S=this.st;while(this.sched.length&&S.s>this.sched[0]){const s0=this.sched.shift();if(S.s-s0<60)this.cars.push({s:S.s+330,d:-1.72,v:13.5+this.rnd()*3,kind:this.rnd()*3|0,col:this.rnd()*5|0})}for(const c of this.cars){const k=Math.abs(at(this.R,c.s-14,this.b||={}).k);const vt=Math.min(15.5,Math.sqrt(3.4/Math.max(k,.004)));c.v+=clamp(vt-c.v,-4*dt,2*dt);c.s-=c.v*dt}this.cars=this.cars.filter(c=>c.s>S.s-60&&c.s>8)}}

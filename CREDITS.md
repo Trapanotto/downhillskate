@@ -5,10 +5,11 @@ All third-party art is CC0 (public domain). No attribution is required; it is li
 **Poly Haven** (https://polyhaven.com, CC0)
 - Textures: asphalt_04, bark_brown_02, clay_roof_tiles_02, cliff_side, concrete_layers_02, denim_fabric, forest_leaves_03, gravel_road, pine_bark, rock_face_03, stacked_stone_wall, wood_planks_grey, worn_mossy_plasterwall
 - Conifer twig scans from the model fir_sapling_medium (source for `public/tex/fol3_*`)
-- Sky: kloofendal_overcast_puresky (`public/sky.hdr`)
+- For these materials: colour, normal, roughness and (bark) displacement maps. Normal and roughness are packed into `public/tex/*_nr.jpg` by `tools/build-nr.mjs`
+- Sky and all image-based light: kloofendal_overcast_puresky, filtered into `public/env.bin` and `src/envsh.js` by `tools/build-env.mjs`
 
 **ambientCG** (https://ambientcg.com, CC0)
-- Grass001, Grass004
+- Grass001, Grass004 (colour, normal, roughness)
 - LeafSet010, LeafSet014, LeafSet019, LeafSet024, LeafSet029 (sources for the leaf spray atlases `public/tex/fol*`)
 
 **Code**

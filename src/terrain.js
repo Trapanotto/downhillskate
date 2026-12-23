@@ -5,7 +5,7 @@ uniform sampler2D uG1,uG1n,uG2,uLeaf,uLeafn,uRock,uRockn,uFarC;uniform vec4 uFar
 vec3 meadow(vec2 p,float tone,float d){ // fresh hay-meadow green with mowing and cattle-track variation
  float a=fb(p/38.),b=fb(p/9.+4.),c=vn(p/2.3);
  vec3 g=mix(vec3(.064,.112,.015),vec3(.118,.162,.027),smoothstep(.3,.75,a*.6+tone*.5));g=mix(g,vec3(.142,.158,.045),smoothstep(.56,.8,b)*.45);
- g*=.80+.34*c*(1.-smoothstep(60.,240.,d))+.10*smoothstep(60.,240.,d);return g;}
+ g*=vec3(.90,.945,1.12);g*=.80+.34*c*(1.-smoothstep(60.,240.,d))+.10*smoothstep(60.,240.,d);return g;}
 vec3 groundAlb(vec3 wp,vec3 n,vec4 cov,float d,out vec3 nn,out float ao){vec2 p=wp.xz;nn=n;ao=1.;
  float near=1.-smoothstep(25.,140.,d);
  vec3 t1=texture(uG1,p/2.3).rgb,t2=texture(uG2,p/3.7).rgb;float l=dot(mix(t1,t2,.5),vec3(.33))/.085;
@@ -24,6 +24,8 @@ vec3 groundAlb(vec3 wp,vec3 n,vec4 cov,float d,out vec3 nn,out float ao){vec2 p=
  float w=smoothstep(.35,.62,cov.r+(fb(p/5.)-.5)*.5+(fb(p/34.+2.)-.5)*.75*fr);g=mix(g,wood,w);
  float rk=smoothstep(.35,.65,cov.g+(fb(p/6.)-.5)*.6);
  if(rk>0.){vec2 q=abs(n.x)>abs(n.z)?vec2(wp.z,wp.y):vec2(wp.x,wp.y);vec3 r=desat(texture(uRock,q/11.).rgb,.12)*vec3(1.0,1.04,1.02);vec3 r2=desat(texture(uRock,q.yx/47.).rgb,.1)*vec3(1.,1.04,1.02);vec3 r3=desat(texture(uRock,q/210.+.3).rgb,.1);r=mix(mix(r,r2*1.2,.5),mix(r2,r3,.65)*1.2,smoothstep(150.,900.,d))*mix(.55,1.35,fb(vec2(q.x/24.,q.y/9.+fb(q/90.)*6.)));g=mix(g,r,rk);}
+ // relief and roughness of whatever is underfoot, fading into the mips
+ _mr=.86;if(near>0.){vec3 a=texture(uG1n,p/2.3).xyz,b=texture(uLeafn,p/2.6).xyz;vec2 m=mix(a.xy,b.xy,w)*2.-1.;float r=mix(.62+(a.z-.54)*.6,b.z,w);vec3 T=normalize(vec3(n.y,-n.x,0.)),B=cross(T,n);B=dot(B,vec3(0.,0.,1.))<0.?-B:B;if(rk>0.){vec2 q=abs(n.x)>abs(n.z)?vec2(wp.z,wp.y):vec2(wp.x,wp.y);vec3 c=texture(uRockn,q/11.).xyz;m=mix(m,c.xy*2.-1.,rk);r=mix(r,c.z,rk);}nn=normalize(n+(T*m.x+B*m.y)*mix(.38,.8,max(w,rk))*near);_mr=mix(.86,r,near);ao=1.-.16*near*clamp(dot(m,m)*1.4,0.,1.);}
  return g;}
 `;
 export const gu=()=>({uG1:{value:gT.a},uG1n:{value:gT.an},uG2:{value:gT.b},uLeaf:{value:gT.l},uLeafn:{value:gT.ln},uRock:{value:gT.r},uRockn:{value:gT.rn}});
@@ -39,7 +41,7 @@ export async function loadWorld(){const W=await(await fetch('public/data/world.j
  W.h=(x,z)=>{let u=Math.min(W.NX-1.001,Math.max(0,(x-W.x0)/W.NC)),v=Math.min(W.NZ-1.001,Math.max(0,(z-W.z0)/W.NC));const i=u|0,j=v|0;u-=i;v-=j;const k=j*W.NX+i,a=W.nh;return(a[k]*(1-u)+a[k+1]*u)*(1-v)+(a[k+W.NX]*(1-u)+a[k+W.NX+1]*u)*v};
  W.d=(x,z)=>W.nd[Math.min(W.NZ-1,Math.max(0,Math.round((z-W.z0)/W.NC)))*W.NX+Math.min(W.NX-1,Math.max(0,Math.round((x-W.x0)/W.NC)))];
  W.cov=(x,z,c)=>W.nc[(Math.min(W.CZ-1,Math.max(0,Math.round((z-W.z0)/W.CC)))*W.CX+Math.min(W.CX-1,Math.max(0,Math.round((x-W.x0)/W.CC))))*4+c]/255;
- gT.a=T('Grass001');gT.an=T('Grass001','nor');gT.b=T('Grass004');gT.l=T('forest_leaves_03');gT.ln=T('forest_leaves_03','nor');gT.r=T('cliff_side');gT.rn=T('cliff_side','nor');
+ gT.a=T('Grass001');gT.an=T('Grass001','nr');gT.b=T('Grass004');gT.l=T('forest_leaves_03');gT.ln=T('forest_leaves_03','nr');gT.r=T('cliff_side');gT.rn=T('cliff_side','nr');
  return W}
 export class Terrain{constructor(scene,W){this.W=W;const Q=32,g=new THREE.InstancedBufferGeometry(),v=[],ix=[];
   for(let j=0;j<=Q;j++)for(let i=0;i<=Q;i++)v.push(i,0,j);
@@ -60,14 +62,15 @@ export class Terrain{constructor(scene,W){this.W=W;const Q=32,g=new THREE.Instan
   void main(){vec2 p=vW.xz;float d=distance(vW,uCam);if(vNb>.5){vec2 s=vec2(textureSize(uNear,0));if(texture(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).g<13.2)discard;}vec3 n=vec3(0,1,0);vec4 cf=texture(uFarC,(p-uFarB.xy)/uFarB.zw),c=cf;
    if(vNb<1.){float e=24.;n=normalize(vec3(fhh(p-vec2(e,0))-fhh(p+vec2(e,0)),2.*e,fhh(p-vec2(0,e))-fhh(p+vec2(0,e))));}
    if(vNb>0.){float e=max(2.,d*.006);vec3 m=normalize(vec3(nhh(p-vec2(e,0))-nhh(p+vec2(e,0)),2.*e,nhh(p-vec2(0,e))-nhh(p+vec2(0,e))));n=normalize(mix(n,m,vNb));vec4 cn=coverAt(p);cn.a=mix(cn.a,cf.a,smoothstep(300.,900.,d));c=mix(cf,cn,vNb);}
-   vec3 nn;float ao;vec3 a=groundAlb(vW,n,c,d,nn,ao);
+   vec3 nn;float ao;vec3 a=groundAlb(vW,n,c,d,nn,ao);n=nn;c.a=mix(.22,1.,c.a);
    if(d>140.){float w=smoothstep(.35,.6,c.r)*smoothstep(140.,400.,d);float e=3.5;float h0=fb(p/11.)*.55+fb(p/4.6)*.45;vec2 g=vec2(fb((p+vec2(e,0))/11.),fb((p+vec2(0,e))/11.))-fb(p/11.);n=normalize(n+vec3(-g.x,0,-g.y)*5.*w);a*=mix(1.,.45+1.1*h0,w);}
-   O=vec4(fog(shade(a,n,c.a,.92,.10,vW),vW),1.);}`});
-  this.mesh=new THREE.Mesh(g,this.mat);this.mesh.frustumCulled=false;scene.add(this.mesh);this.fr=new THREE.Frustum();this.m=new THREE.Matrix4();this.b=new THREE.Box3()}
- update(cam){const W=this.W,a=this.inst.array;let n=0;this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);this.fr.setFromProjectionMatrix(this.m);const c=cam.position,K=2.6;
+   O=fin(shade(a,n,c.a*ao,_mr,.08,vW),vW,1.);O.a=1.;}`});
+  this.mesh=new THREE.Mesh(g,this.mat);this.mesh.frustumCulled=false;this.mesh.renderOrder=.5;scene.add(this.mesh);this.fr=new THREE.Frustum();this.m=new THREE.Matrix4();this.b=new THREE.Box3()}
+ update(cam){const W=this.W,a=this.inst.array;let n=0;const L=[];this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);this.fr.setFromProjectionMatrix(this.m);const c=cam.position,K=2.6;
   const rec=(x,z,s)=>{const cx=Math.max(x,Math.min(c.x,x+s)),cz=Math.max(z,Math.min(c.z,z+s)),d=Math.hypot(cx-c.x,cz-c.z);
    this.b.min.set(x,-1400,z);this.b.max.set(x+s,2600,z+s);if(!this.fr.intersectsBox(this.b))return;
    if(s>64&&d<s*(K-.9)){const h=s/2;rec(x,z,h);rec(x+h,z,h);rec(x,z+h,h);rec(x+h,z+h,h);return}
-   if(n<this.max){a[n*4]=x;a[n*4+1]=z;a[n*4+2]=s;a[n*4+3]=K;n++}};
+   if(n<this.max){L[n++]=[d,x,z,s]}};
   const S=4096,ox=W.x0-S*2,oz=W.z0-S*2;for(let j=0;j<6;j++)for(let i=0;i<6;i++){const x=ox+i*S,z=oz+j*S;if(x+S<W.fx0||z+S<W.fz0||x>W.fx0+W.FN*W.FC||z>W.fz0+W.FN*W.FC)continue;rec(x,z,S)}
+  L.sort((p,q)=>p[0]-q[0]);for(let i=0;i<n;i++){a[i*4]=L[i][1];a[i*4+1]=L[i][2];a[i*4+2]=L[i][3];a[i*4+3]=K}
   this.geo.instanceCount=n;this.inst.needsUpdate=true;this.count=n}}
