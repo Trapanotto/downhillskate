@@ -1,0 +1,4 @@
+// node tools/load.mjs : load time split by stage, plus the 12 most expensive functions
+import{launch}from'./browser.mjs';const b=await launch(1280,720);const p=await b.newPage();const c=await p.createCDPSession();await c.send('Profiler.enable');await c.send('Profiler.setSamplingInterval',{interval:1000});await c.send('Profiler.start');
+p.on('console',m=>{if(/ready/.test(m.text()))console.log(m.text())});await p.goto('http://localhost:5178/index.html?debug=1');await p.waitForFunction('window.G&&G.ready',{timeout:80000});const{profile:f}=await c.send('Profiler.stop');
+const self={},id={};for(const n of f.nodes)id[n.id]=n;f.samples.forEach((s,i)=>{const q=id[s].callFrame,k=q.functionName+' '+q.url.split('/').pop()+':'+(q.lineNumber+1);self[k]=(self[k]||0)+f.timeDeltas[i]/1000});for(const[k,v]of Object.entries(self).sort((a,b)=>b[1]-a[1]).slice(0,14))console.log(v.toFixed(0).padStart(7),'ms',k);await b.close();

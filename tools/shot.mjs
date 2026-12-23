@@ -1,0 +1,5 @@
+// node tools/shot.mjs outdir "name:s,d,h,v,pitch,yaw" ...   (all views share one page)
+import{launch}from'./browser.mjs';import fs from'fs';const[,,out,...vs]=process.argv;const seen=new Set;const b=await launch(+process.env.W||1600,+process.env.H||900);const p=await b.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('console',m=>{const t=m.text();if(/useProgram|too many/.test(t)||seen.has(t))return;seen.add(t);if(m.type()==='error'||m.type()==='warn'||/ready|LOG/.test(t))console.log(t.slice(0,1800))});
+await p.goto('http://localhost:5178/index.html?debug=1');await p.waitForFunction('window.G&&G.ready',{timeout:55000}).catch(e=>{console.log('TIMEOUT')});fs.mkdirSync(out,{recursive:true});
+for(const q of vs){const[n,a]=q.split(':');const[s,d,h,v,pi,yaw]=a.split(',').map(Number);const st=await p.evaluate((...x)=>{const[s,d,h,v,pi,yaw,ex]=x;if(ex)eval(ex);G.view(s,d,h,v,pi,20,yaw||0);return[G.r.info.render.calls,G.r.info.render.triangles,G.terrain.count].join(' ')},s,d,h,v,pi,yaw,process.env.EX||'');await p.screenshot({path:`${out}/${n}.jpg`,type:'jpeg',quality:90});console.log(n,st)}
+await b.close();

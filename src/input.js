@@ -1,0 +1,10 @@
+import{clamp}from'./noise.js';
+export class Input{constructor(o){this.k={};this.o=o;this.steer=0;this.mx=0;this.dev='key';this.mb=0;this.esc=()=>{};this.any=()=>{};
+ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'){if(e.code!=='Escape')return}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&e.target.tagName!=='BUTTON')e.preventDefault();if(e.repeat)return;this.k[e.code]=1;if(/Key[ADWS]|Arrow|Space/.test(e.code))this.dev='key';if(e.code==='Escape'||e.code==='KeyP')this.esc();else this.any(e.code)});
+ addEventListener('keyup',e=>{this.k[e.code]=0});addEventListener('blur',()=>{this.k={};this.mb=0});
+ addEventListener('mousemove',e=>{if(document.pointerLockElement)this.mx=clamp(this.mx+e.movementX/420*this.o.mouse/100,-1,1);else this.mx=clamp((e.clientX/innerWidth-.5)*3.0*this.o.mouse/100,-1,1);this.mv=(this.mv||0)+Math.abs(e.movementX);if(this.mv>90)this.dev='mouse'});
+ addEventListener('mousedown',e=>{if(e.target.tagName!=='CANVAS')return;this.mb|=1<<e.button;this.dev='mouse';this.any('Mouse')});addEventListener('mouseup',e=>{this.mb&=~(1<<e.button)});addEventListener('contextmenu',e=>e.preventDefault())}
+ get(){const k=this.k,L=k.KeyA||k.ArrowLeft,R=k.KeyD||k.ArrowRight;let st=(R?1:0)-(L?1:0),tuck=!!(k.KeyW||k.ArrowUp),brake=!!(k.KeyS||k.ArrowDown),slide=!!(k.Space||k.ShiftLeft);
+  if(this.dev==='mouse'){const m=this.mx,a=Math.abs(m);if(!st)st=Math.sign(m)*Math.pow(clamp((a-.03)/.97),1.35);const b=this.mb;if((b&5)===5)brake=true;else{tuck||=!!(b&1);slide||=!!(b&4)}}
+  for(const p of navigator.getGamepads?.()||[]){if(!p||!p.connected)continue;const x=p.axes[0]||0,b=i=>p.buttons[i]?.value||0;if(Math.abs(x)>.1||p.buttons.some(q=>q.pressed))this.dev='pad';if(this.dev!=='pad')break;const a=clamp((Math.abs(x)-.1)/.9);st=Math.sign(x)*Math.pow(a,1.5);tuck=b(7)>.2||b(0)>.5;slide=b(6)>.25||b(2)>.5;brake=b(1)>.5;if(b(9)>.5&&!this.st)this.esc();this.st=b(9)>.5;if(b(0)>.5&&!this.pa)this.any('PadA');this.pa=b(0)>.5;break}
+  return{steer:st,tuck,brake,slide,push:tuck}}}

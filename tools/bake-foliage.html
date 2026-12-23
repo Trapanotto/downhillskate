@@ -1,0 +1,44 @@
+<!doctype html><body><script type="module">
+import{mulberry}from'../src/noise.js';
+const A='../assets_src/leaf/';const img=u=>new Promise((r,x)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>x(u);i.src=u});
+const S=1024,cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+async function cut(col,op,boxes,th=.5){const a=await img(A+col),b=await img(A+op);const W=a.width,H=a.height;return boxes.map(([x,y,w,h])=>{const c=cv(w*W|0,h*H|0),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(b,-x*W,-y*H,W,H);const m=g.getImageData(0,0,c.width,c.height);g.drawImage(a,-x*W,-y*H);const d=g.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4)d.data[i+3]=Math.max(0,Math.min(255,(m.data[i]-128*th)*1.6));g.putImageData(d,0,0);
+ return c})}
+const grid=(nx,ny,p=.0)=>{const o=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)o.push([i/nx+p,j/ny+p,1/nx-2*p,1/ny-2*p]);return o};
+const beech=await cut('LeafSet024/LeafSet024_2K-JPG_Color.jpg','LeafSet024/LeafSet024_2K-JPG_Opacity.jpg',grid(3,3));
+const horn=await cut('LeafSet014/LeafSet014_2K-JPG_Color.jpg','LeafSet014/LeafSet014_2K-JPG_Opacity.jpg',grid(3,2));
+const maple=await cut('LeafSet010/LeafSet010_2K-JPG_Color.jpg','LeafSet010/LeafSet010_2K-JPG_Opacity.jpg',grid(2,2));
+const ivy=(await cut('LeafSet029/LeafSet029_2K-JPG_Color.jpg','LeafSet029/LeafSet029_2K-JPG_Opacity.jpg',grid(3,3))).slice(0,7).map(c=>{const o=cv(c.height,c.width),g=o.getContext('2d');g.translate(0,o.height);g.rotate(-Math.PI/2);g.drawImage(c,0,0);return o});
+const T='fir_sapling_medium_twigs_';const fir=await cut(T+'diff.jpg',T+'alpha.jpg',[[.30,.40,.35,.385],[.63,.45,.335,.385],[.65,.04,.30,.33],[.19,.04,.24,.275]],.6);
+const conif=(await cut('LeafSet019/LeafSet019_2K-JPG_Color.jpg','LeafSet019/LeafSet019_2K-JPG_Opacity.jpg',[[.05,.33,.86,.3],[.03,.65,.9,.33]])).map(c=>{const o=cv(c.height,c.width),g=o.getContext('2d');g.translate(o.width,0);g.rotate(Math.PI/2);g.drawImage(c,0,0);return o});
+window.__cuts=[beech,horn,maple,ivy,fir,conif];
+const leaf=(g,im,x,y,a,len,sh,fl)=>{g.save();g.translate(x,y);g.rotate(a);g.scale(fl,1);const k=len/im.height,sx=.72+.28*Math.abs(Math.cos(a*3+x));g.scale(sx,1);g.filter=`brightness(${sh})`;g.shadowColor='rgba(4,10,0,.55)';g.shadowBlur=7;g.shadowOffsetY=4;g.drawImage(im,-im.width*k/2,-len,im.width*k,len);g.restore()};
+// a woody spray: central twig, alternating side twigs, leaves drawn back to front
+function spray(g,r,set,o){const L=[];const twig=(x,y,a,len,w,dep)=>{let px=x,py=y;const n=Math.ceil(len/16);const pts=[[x,y]];for(let i=1;i<=n;i++){a+=(r()-.5)*.16;px+=Math.sin(a)*16;py-=Math.cos(a)*16;pts.push([px,py]);const t=i/n;
+   if(dep&&i>1&&i<n&&i%o.sideEvery===0){const sd=(i/o.sideEvery)%2?1:-1;twig(px,py,a+sd*(.75+.35*r()),len*(1-t*.62)*(.40+.34*r()),w*.55,dep-1)}
+   if(t>.12)for(let q=0;q<o.per;q++){const sd=(i+q)%2?1:-1;L.push([px,py,a+sd*(.55+.7*r()),o.len*(.65+.5*r())*(1-.25*t)])}}
+  L.push([px,py,a+(r()-.5)*.3,o.len*.85]);
+  g.strokeStyle=o.wood;g.lineCap='round';for(let i=1;i<pts.length;i++){g.lineWidth=Math.max(1.3,w*(1-i/pts.length*.7));g.beginPath();g.moveTo(...pts[i-1]);g.lineTo(...pts[i]);g.stroke()}};
+ twig(S/2,S-6,(r()-.5)*.1,S*o.reach,o.w,o.dep);
+ for(let i=L.length-1;i>0;i--){const j=r()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
+ L.forEach((l,i)=>{const t=i/L.length;const m=o.len*1.02;const x=l[0],y=l[1];if(x<m*.6||x>S-m*.6||y<m)return;leaf(g,set[r()*set.length|0],x,y,l[2],l[3],(.50+.38*t+.22*(1-l[1]/S))*(.82+.36*r()),r()<.5?1:-1)})}
+function spruce(g,r,i){const n=15;const ax=[];let a=(r()-.5)*.06,x=S/2,y=S-4;for(let k=0;k<=n;k++){ax.push([x,y,a]);a+=(r()-.5)*.05;x+=Math.sin(a)*S*.052;y-=Math.cos(a)*S*.052}
+ g.strokeStyle='#4a3a2a';g.lineWidth=8;g.beginPath();ax.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
+ const tw=(px,py,an,len,sh,fl)=>{const im=fir[r()*fir.length|0],k=len/im.height;g.save();g.translate(px,py);g.rotate(an);g.scale(fl*1.05,1);g.filter=`brightness(${sh})`;g.shadowColor='rgba(0,6,0,.6)';g.shadowBlur=6;g.shadowOffsetY=5;g.drawImage(im,-im.width*k/2,-len,im.width*k,len);g.restore()};
+ for(let p=1;p<3;p++)for(let k=p-1;k<n;k+=2){const t=k/n,w=Math.min(1,.45+t*2.2)*(1-t*.55);for(const sd of[-1,1]){const an=ax[k][2]+sd*(.98-.35*t+(r()-.5)*.35),len=S*.40*w*(.55+.6*r());tw(ax[k][0],ax[k][1],an,len,.62+.16*p+.12*r(),r()<.5?1:-1);
+   if(r()<.4){const q=.42;tw(ax[k][0]+Math.sin(an)*len*q,ax[k][1]-Math.cos(an)*len*q,an+(r()-.5)*.9,len*.62,.7+.16*p,1)}}}
+ tw(ax[n][0],ax[n][1]+30,ax[n][2],S*.2,1.05,1)}
+function patch(g,r,set,len,n){for(let i=0;i<n;i++){const t=i/n;const a=r()*6.28,lobe=.62+.38*Math.abs(Math.sin(a*2.5+n)*Math.cos(a*1.3+len)),q=Math.pow(r(),.62)*(S*.5-len*.75)*lobe;const x=S/2+Math.cos(a)*q,y=S/2+Math.sin(a)*q;leaf(g,set[r()*set.length|0],x,y+len/2,(r()-.5)*2.6+Math.PI*(r()<.25),len*(.7+.5*r()),(.42+.6*t)*(.88+.24*r()),r()<.5?1:-1)}}
+const LAY=[ (g,r,i)=>spray(g,r,beech,{len:62,per:1,sideEvery:7,reach:.86,w:6,dep:2,wood:'#4b4338'}),
+ (g,r,i)=>spray(g,r,maple,{len:84,per:1,sideEvery:8,reach:.84,w:7,dep:2,wood:'#50483c'}),
+ (g,r,i)=>spray(g,r,horn,{len:58,per:1,sideEvery:6,reach:.88,w:5,dep:2,wood:'#4a4236'}),
+ spruce,
+ (g,r,i)=>patch(g,r,ivy,104,230),
+ (g,r,i)=>patch(g,r,i%2?horn:beech,92,230)];
+// returns colour (dilated) and alpha as separate jpgs
+window.bake=async l=>{const c=cv(S*2,S*2),g=c.getContext('2d',{willReadFrequently:true});for(let i=0;i<4;i++){const t=cv(S,S),q=t.getContext('2d');LAY[l](q,mulberry(100*l+i+7),i);g.drawImage(t,(i%2)*S,(i>>1)*S)}
+ const W=S*2,d=g.getImageData(0,0,W,W),al=cv(W,W),ag=al.getContext('2d'),ad=ag.createImageData(W,W);let sr=0,sg=0,sb=0,n=0;for(let i=0;i<d.data.length;i+=4){const a=d.data[i+3];ad.data[i]=ad.data[i+1]=ad.data[i+2]=a;ad.data[i+3]=255;if(a>200){sr+=d.data[i];sg+=d.data[i+1];sb+=d.data[i+2];n++}}ag.putImageData(ad,0,0);
+ const o=cv(W,W),og=o.getContext('2d');og.fillStyle=`rgb(${sr/n*.8|0},${sg/n*.8|0},${sb/n*.8|0})`;og.fillRect(0,0,W,W);for(const b of[24,10,4,2]){og.filter=`blur(${b}px)`;for(let k=0;k<3;k++)og.drawImage(c,0,0)}og.filter='none';og.drawImage(c,0,0);
+ return[o.toDataURL('image/jpeg',.9),al.toDataURL('image/jpeg',.92),n/(W*W)]};
+window.ready=1;
+</script>

@@ -1,0 +1,2 @@
+import p from 'puppeteer-core';
+export const launch=(w=1920,h=1080,extra=[],vsync=!!process.env.VSYNC)=>p.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:'new',args:['--ignore-gpu-blocklist','--enable-gpu','--use-angle=d3d11',...(vsync?[]:['--disable-gpu-vsync','--disable-frame-rate-limit']),'--hide-scrollbars','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling',...extra],defaultViewport:{width:w,height:h},protocolTimeout:170000});

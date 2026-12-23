@@ -1,0 +1,7 @@
+import{buildRoad,at}from'../src/road.js';import{Sim}from'../src/sim.js';const R=buildRoad();
+// skill: look-ahead braking margin and reaction noise
+export function run(seed,{margin=1,delay=.12,slides=true,log=false}={}){const sm=new Sim(R);sm.reset(seed);const S=sm.st;let T=0,buf=[],falls={},minv=99,tw=0,vs=[];let I={steer:0,tuck:true,push:true};while(S.mode!=='end'&&T<600){const h=1/120;T+=h;const a=at(R,S.s,{});let need=99;for(let q=0;q<70;q+=5){const k=Math.abs(at(R,S.s+q,{}).k);const vm=Math.sqrt(9.81*.92/Math.max(k,.0008));need=Math.min(need,Math.sqrt(vm*vm+2*6*q)*margin)}
+  const k=at(R,S.s+S.v*.25,{}).k;let td=1.5;const over=S.v-need;const ff=(k*.40)*Math.max(S.v*S.v,9)/9.81/.8;let st=ff+(td-S.d)*.10-S.rel*3.2;const cmd={steer:Math.max(-1,Math.min(1,st)),tuck:over<-1.5,push:true,brake:over>0&&!slides,slide:slides&&over>.8};buf.push(cmd);if(buf.length>delay/h)I=buf.shift();
+  sm.step(I,h);for(const e of S.ev)if(e==='bail'){(falls[S.why]||=[]).push(S.s|0)}S.ev.length=0;if((T*120|0)%600===0)vs.push((S.v*3.6)|0)}
+ return{t:S.t.toFixed(1),top:(S.top*3.6).toFixed(0),avg:(S.dist/S.t*3.6).toFixed(0),slides:S.slides,falls:S.falls,where:JSON.stringify(falls),vs:log?vs.join(' '):undefined}}
+if(process.argv[1].endsWith('bot.mjs')){console.log('skilled',run(1,{log:1}));for(const[n,o]of Object.entries({average:{margin:1.12,delay:.2},sloppy:{margin:1.25,delay:.28},noslide:{slides:false,delay:.15},flatout:{margin:9,delay:.15}}))for(const s of[1,2])console.log(n,s,run(s,o))}
