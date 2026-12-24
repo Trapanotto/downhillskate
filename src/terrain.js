@@ -1,4 +1,4 @@
-import * as THREE from 'three';import{U,mat,T}from'./glsl.js';import{bin,json,planes,LITE}from'./assets.js';import{grid,trees,stepD,stepH}from'./unpack.js';
+import * as THREE from 'three';import{U,mat,T}from'./glsl.js';import{bin,json,planes,LITE,D}from'./assets.js';import{grid,trees,stepD,stepH}from'./unpack.js';
 // shared ground colour: used by terrain patches, verge strips and as root colour for grass
 export const GROUND=/*glsl*/`
 uniform sampler2D uG1,uG1n,uG2,uLeaf,uLeafn,uRock,uRockn,uFarC;uniform vec4 uFarB;
@@ -43,7 +43,7 @@ export async function loadWorld(){const W=await json('data/world.json');
  W.cov=(x,z,c)=>W.nc[(Math.min(W.CZ-1,Math.max(0,Math.round((z-W.z0)/W.CC)))*W.CX+Math.min(W.CX-1,Math.max(0,Math.round((x-W.x0)/W.CC))))*4+c]/255;
  gT.a=T('Grass001');gT.an=T('Grass001','nr');gT.b=T('Grass004');gT.l=T('forest_leaves_03');gT.ln=T('forest_leaves_03','nr');gT.r=T('cliff_side');gT.rn=T('cliff_side','nr');
  return W}
-export class Terrain{constructor(scene,W){this.W=W;const Q=32,g=new THREE.InstancedBufferGeometry(),v=[],ix=[];
+export class Terrain{constructor(scene,W){this.W=W;const Q=LITE?24:32,g=new THREE.InstancedBufferGeometry(),v=[],ix=[];
   for(let j=0;j<=Q;j++)for(let i=0;i<=Q;i++)v.push(i,0,j);
   const id=(i,j)=>j*(Q+1)+i;for(let j=0;j<Q;j++)for(let i=0;i<Q;i++){ix.push(id(i,j),id(i,j+1),id(i+1,j),id(i+1,j),id(i,j+1),id(i+1,j+1))}
   // skirts
@@ -53,7 +53,7 @@ export class Terrain{constructor(scene,W){this.W=W;const Q=32,g=new THREE.Instan
   float fH(vec2 p){vec2 q=(p-uFarB.xy)/uFarB.zw*(vec2(textureSize(uFar,0))-1.);vec2 i=floor(q),f=q-i;f=f*f*(3.-2.*f)*.35+f*.65;return bl(uFar,(i+f+.5)/vec2(textureSize(uFar,0))).r;}
   float nb(vec2 p){vec2 q=(p-uNearB.xy);vec2 e=min(q,uNearB.zw-q);return smoothstep(10.,120.,min(e.x,e.y));}
   vec2 nH(vec2 p){vec2 s=vec2(textureSize(uNear,0));return bl(uNear,((p-uNearB.xy)/uNearB.zw*(s-1.)+.5)/s).rg;}
-  void main(){float st=aP.z/32.;vec2 g=position.xz;vec2 p=aP.xy+g*st;float d=distance(vec3(p.x,uCam.y,p.y),uCam);float mo=clamp((d/aP.z-aP.w)/.7,0.,1.);
+  void main(){float st=aP.z/${LITE?24:32}.;vec2 g=position.xz;vec2 p=aP.xy+g*st;float d=distance(vec3(p.x,uCam.y,p.y),uCam);float mo=clamp((d/aP.z-aP.w)/.7,0.,1.);
    g-=fract(g*.5)*2.*mo;p=aP.xy+g*st;float n=nb(p);float h=n<1.?fH(p):0.;if(n>0.){vec2 q=nH(p);h=mix(h,q.x,n);}
    h-=position.y*st*1.6;vW=vec3(p.x,h,p.y);vNb=n;gl_Position=projectionMatrix*(viewMatrix*vec4(vW,1.));}`,
   fs:GROUND+`uniform sampler2D uNear,uFar;in vec3 vW;in float vNb;
@@ -66,10 +66,10 @@ export class Terrain{constructor(scene,W){this.W=W;const Q=32,g=new THREE.Instan
    if(d>140.){float w=smoothstep(.35,.6,c.r)*smoothstep(140.,400.,d);float e=3.5;float h0=fb(p/11.)*.55+fb(p/4.6)*.45;vec2 g=vec2(fb((p+vec2(e,0))/11.),fb((p+vec2(0,e))/11.))-fb(p/11.);n=normalize(n+vec3(-g.x,0,-g.y)*5.*w);a*=mix(1.,.45+1.1*h0,w);}
    O=fin(shade(a,n,c.a*ao,_mr,.08,vW),vW,1.);O.a=1.;}`});
   this.mesh=new THREE.Mesh(g,this.mat);this.mesh.frustumCulled=false;this.mesh.renderOrder=.5;scene.add(this.mesh);this.fr=new THREE.Frustum();this.m=new THREE.Matrix4();this.b=new THREE.Box3()}
- update(cam){const W=this.W,a=this.inst.array;let n=0;const L=[];this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);this.fr.setFromProjectionMatrix(this.m);const c=cam.position,K=2.6;
+ update(cam){const W=this.W,a=this.inst.array;let n=0;const L=[];this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);this.fr.setFromProjectionMatrix(this.m);const c=cam.position,A=D.lvl?LITE?1.15:1.7:.95,K=2*A-.8;
   const rec=(x,z,s)=>{const cx=Math.max(x,Math.min(c.x,x+s)),cz=Math.max(z,Math.min(c.z,z+s)),d=Math.hypot(cx-c.x,cz-c.z);
    this.b.min.set(x,-1400,z);this.b.max.set(x+s,2600,z+s);if(!this.fr.intersectsBox(this.b))return;
-   if(s>64&&d<s*(K-.9)){const h=s/2;rec(x,z,h);rec(x+h,z,h);rec(x,z+h,h);rec(x+h,z+h,h);return}
+   if(s>64&&d<s*A){const h=s/2;rec(x,z,h);rec(x+h,z,h);rec(x,z+h,h);rec(x+h,z+h,h);return}
    if(n<this.max){L[n++]=[d,x,z,s]}};
   const S=4096,ox=W.x0-S*2,oz=W.z0-S*2;for(let j=0;j<6;j++)for(let i=0;i<6;i++){const x=ox+i*S,z=oz+j*S;if(x+S<W.fx0||z+S<W.fz0||x>W.fx0+W.FN*W.FC||z>W.fz0+W.FN*W.FC)continue;rec(x,z,S)}
   L.sort((p,q)=>p[0]-q[0]);for(let i=0;i<n;i++){a[i*4]=L[i][1];a[i*4+1]=L[i][2];a[i*4+2]=L[i][3];a[i*4+3]=K}

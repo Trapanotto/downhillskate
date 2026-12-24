@@ -22,7 +22,7 @@ export function buildRoad(){
  for(let i=1;i<N;i++){h[i]=h[i-1]+k[i-1];const m=(h[i]+h[i-1])/2;x[i]=x[i-1]+Math.sin(m);z[i]=z[i-1]-Math.cos(m);y[i]=y[i-1]-g[i-1]}
  const kb=smooth(k,8,2);for(let i=0;i<N;i++)bank[i]=clamp(kb[i]*2.2,-.055,.055); // superelevation: >0 = right side lower
  return{N,x,y,z,h,k,g,bank}}
-export function at(R,s,o={}){s=clamp(s,0,R.N-1.001);const i=s|0,f=s-i;for(const p of['x','y','z','h','k','g','bank'])o[p]=R[p][i]+(R[p][i+1]-R[p][i])*f;return o}
+export function at(R,s,o={}){s=clamp(s,0,R.N-1.001);const i=s|0,f=s-i;const j=i+1,{x,y,z,h,k,g,bank:b}=R;o.x=x[i]+(x[j]-x[i])*f;o.y=y[i]+(y[j]-y[i])*f;o.z=z[i]+(z[j]-z[i])*f;o.h=h[i]+(h[j]-h[i])*f;o.k=k[i]+(k[j]-k[i])*f;o.g=g[i]+(g[j]-g[i])*f;o.bank=b[i]+(b[j]-b[i])*f;return o}
 export function pos(R,s,d,o={}){const a=at(R,s,o);o.px=a.x+Math.cos(a.h)*d;o.pz=a.z+Math.sin(a.h)*d;o.py=a.y-a.bank*d;return o}
 
 // side: +1 right, -1 left. h: height. lean: metres leant back per metre

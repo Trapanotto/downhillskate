@@ -1,13 +1,15 @@
 import * as THREE from 'three';import{SH,SUN,ENV}from'./envsh.js';import{bin,bitmap,TEX,LITE}from'./assets.js';
-export const U={uTime:{value:0},uCam:{value:new THREE.Vector3()},uNear:{value:null},uNearB:{value:new THREE.Vector4()},uCover:{value:null},uFar:{value:null},uFarB:{value:new THREE.Vector4()},uFarC:{value:null},uEnv:{value:null},uWind:{value:1},uFr:{value:0},uAA:{value:1}};
+export const U={uTime:{value:0},uCam:{value:new THREE.Vector3()},uNear:{value:null},uNearB:{value:new THREE.Vector4()},uCover:{value:null},uFar:{value:null},uFarB:{value:new THREE.Vector4()},uFarC:{value:null},uEnv:{value:null},uWind:{value:1},uFr:{value:0},uAA:{value:1},uNs:{value:null}};
+// lattice of random values for vn(); smoothed between the points by the sampler
+{const n=512,a=new Uint8Array(n*n);let s=2463534242;for(let i=0;i<n*n;i++){s^=s<<13;s^=s>>>17;s^=s<<5;a[i]=s>>>24}const t=new THREE.DataTexture(a,n,n,THREE.RedFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;U.uNs.value=t}
 export const COMMON=/*glsl*/`
 precision highp float;precision highp sampler2DArray;
-uniform float uTime;uniform vec3 uCam;uniform sampler2D uCover,uEnv;uniform vec4 uNearB;uniform float uWind,uFr,uAA;
+uniform float uTime;uniform vec3 uCam;uniform sampler2D uCover,uEnv,uNs;uniform vec4 uNearB;uniform float uWind,uFr,uAA;
 float dith(vec2 c){vec2 p=c+5.588238*mod(uFr,16.);return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return textureLod(uNs,(i+f+.5)/512.,0.).r;}
 float fb(vec2 p){return ${LITE?'vn(p)*.62+vn(p*2.6+7.1)*.38':'vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.7)*.15+vn(p*8.3+1.3)*.08'};}
 // float textures: many phones cannot filter them, so the light version blends the four texels itself
 vec4 bl(sampler2D t,vec2 u){${LITE?'vec2 s=vec2(textureSize(t,0)),q=u*s-.5,f=fract(q);ivec2 a=ivec2(floor(q)),m=ivec2(s)-1;ivec2 b=min(a+1,m);a=max(a,ivec2(0));return mix(mix(texelFetch(t,a,0),texelFetch(t,ivec2(b.x,a.y),0),f.x),mix(texelFetch(t,ivec2(a.x,b.y),0),texelFetch(t,b,0),f.x),f.y);':'return textureLod(t,u,0.);'}}

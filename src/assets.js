@@ -3,7 +3,11 @@ import M from'./manifest.js';import{gunzip}from'./unpack.js';
 const WEB='document'in globalThis; // the node tools import the game code too, without a page
 const Q=new URLSearchParams(WEB?location.search:''),$=i=>document.getElementById(i);
 // phones and tablets get smaller textures, a lighter picture and touch controls
-export const TOUCH=Q.has('touch')||WEB&&matchMedia('(hover:none) and (pointer:coarse)').matches;export const LITE=Q.has('lite')||TOUCH;
+export const TOUCH=Q.has('touch')||WEB&&matchMedia('(hover:none) and (pointer:coarse)').matches;
+// graphics built into the processor get the light version too, whatever the screen size
+const weak=()=>{try{const g=document.createElement('canvas').getContext('webgl2');if(!g)return false;const x=g.getExtension('WEBGL_debug_renderer_info'),n=g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)+'';g.getExtension('WEBGL_lose_context')?.loseContext();return/Mali|Adreno|PowerVR|Xclipse|SwiftShader|llvmpipe|Basic Render|Intel(?!.*Arc)|Radeon(\(TM\)|™)? (Vega \d+ )?Graphics|Radeon Vega \d+ Graphics|GeForce (MX|GT |[6-9]\d\dM?\b)/i.test(n)}catch{return false}};
+let choice=9;if(WEB)try{choice=JSON.parse(localStorage.getItem('rawrun')||'{}').gfx??9}catch{}
+export const LITE=!Q.has('full')&&(Q.has('lite')||TOUCH||WEB&&!(choice>=1&&choice<=3)&&(choice===0||weak()));export const D={lvl:1};
 const want=Object.keys(M).filter(k=>LITE?!k.startsWith('tex/'):!k.startsWith('texm/')),total=want.reduce((a,k)=>a+M[k][0],0);
 const got={};let dl=0,build=0,shown=-1,top=0,label='Loading the valley';
 // one bar for both jobs: bytes received (two thirds) and building the scene (the rest)

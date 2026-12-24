@@ -1,2 +1,8 @@
 import * as THREE from 'three';import{bin}from'./assets.js';import{mesh}from'./unpack.js';
 export async function loadModel(n){const{P,N,A,I}=mesh(await bin(`models/${n}.z`)),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('aC',new THREE.BufferAttribute(A,2));g.setIndex(new THREE.BufferAttribute(I,1));return g}
+
+// same vertices, fewer triangles: points within one cell that face the same way are taken for one
+export function thin(g,cell){const p=g.attributes.position.array,n=g.attributes.normal.array,q=g.index.array,rep=new Map(),to=new Int32Array(p.length/3).fill(-1),I=[];const f=v=>{if(to[v]>=0)return to[v];const i=v*3,k=(Math.floor(p[i]/cell)+512)*1048576*8+(Math.floor(p[i+1]/cell)+512)*8192+(Math.floor(p[i+2]/cell)+512)*8+(n[i]>0?1:0)+(n[i+1]>0?2:0)+(n[i+2]>0?4:0);let r=rep.get(k);if(r===undefined)rep.set(k,r=v);return to[v]=r};
+ for(let i=0;i<q.length;i+=3){const a=f(q[i]),b=f(q[i+1]),c=f(q[i+2]);if(a!==b&&b!==c&&a!==c)I.push(a,b,c)}const o=new THREE.BufferGeometry();for(const k in g.attributes)o.setAttribute(k,g.attributes[k]);o.setIndex(I);return o}
+// far version: leaves out triangles too small to see
+export function coarse(g,size){const p=g.attributes.position.array,q=g.index.array,I=[];for(let i=0;i<q.length;i+=3){let m=0;for(const[a,b]of[[0,1],[1,2],[2,0]]){const u=q[i+a]*3,v=q[i+b]*3;m=Math.max(m,(p[u]-p[v])**2+(p[u+1]-p[v+1])**2+(p[u+2]-p[v+2])**2)}if(m>size*size)I.push(q[i],q[i+1],q[i+2])}const o=new THREE.BufferGeometry();for(const k in g.attributes)o.setAttribute(k,g.attributes[k]);o.setIndex(I);o.boundingSphere=g.boundingSphere;return o}

@@ -1,8 +1,9 @@
-import*as THREE from'three';import{pos,wallAt,wallH,railAt,bank,WALLS,WL,WR,keys,FACE,inBay}from'./road.js';import{mulberry,clamp,lerp,sstep,gn}from'./noise.js';import{shrub}from'./trees.js';
+import*as THREE from'three';import{LITE,D}from'./assets.js';import{pos,wallAt,wallH,railAt,bank,WALLS,WL,WR,keys,FACE,inBay}from'./road.js';import{mulberry,clamp,lerp,sstep,gn}from'./noise.js';import{shrub}from'./trees.js';
+const PC=LITE?110:60;
 export const groundY=(R,W,s,sg,d,o)=>{pos(R,s,sg*d,o);const y=o.y-o.bank*sg*4+(d<FACE?.045:bank(s,sg*d));return lerp(y,W.h(o.px,o.pz),sstep(6.5,13.5,d))};
 // undergrowth: bushes, ivy and brambles welded to walls, rails and forest edge
 export function buildPlants(scene,R,W,mat,houses=[]){const V=[4,4,5,5,0,2].map((l,i)=>[shrub(200+i*7,l,0),shrub(200+i*7,l,1)]);const r=mulberry(31),o={},ch=new Map();
- const put=(k,x,y,z,sc,b)=>{const key=Math.floor(-z/60)*1000+Math.floor(x/60)*8+k;(ch.get(key)||ch.set(key,{k,l:[]}).get(key)).l.push([x,y,z,sc,r()*6.283,b,b*(.75+.5*r())])};
+ const put=(k,x,y,z,sc,b)=>{const key=Math.floor(-z/PC)*1000+Math.floor(x/PC)*8+k;(ch.get(key)||ch.set(key,{k,l:[]}).get(key)).l.push([x,y,z,sc,r()*6.283,b,b*(.75+.5*r())])};
  for(const w of WALLS){for(let s=w.s0+1;s<w.s1-1;s+=.42){const h=wallH(w,s),sg=w.side,wd=keys(sg>0?WR:WL,s);if(h<.5)continue;
    if(w.t==='crib')for(let y=.35;y<h;y+=.55){if(r()<.16+.25*gn(s/3,y))continue;const q=y+(r()-.5)*.4;pos(R,s+r()*.4,sg*(FACE+w.lean*q-.02),o);put(r()<.35?r()*2|0:2+(r()*2|0),o.px,o.y-o.bank*4*sg+q-.32,o.pz,.24+.30*r(),.85+.5*r())}
    if(w.t==='cliff'){if(r()<.15){const y=h*(.45+.5*Math.sqrt(r()));pos(R,s,sg*(FACE+.35+y/h*1.1),o);put(r()<.6?r()*2|0:2+(r()*2|0),o.px,o.y-o.bank*4*sg+y-.35,o.pz,.20+.30*r()*r(),.7+.4*r())}}
@@ -12,4 +13,4 @@ export function buildPlants(scene,R,W,mat,houses=[]){const V=[4,4,5,5,0,2].map((
  // garden hedges and shrubs round the village houses
  for(const h of houses){if(!h.vg)continue;const c=Math.cos(h.a),n=Math.sin(h.a),kd=2+(r()*2|0),at=(u,q,sc,b,dn=.12)=>{const x=h.x+c*u+n*q,z=h.z-n*u+c*q;if(Math.abs(W.d(x,z))<5.2)return;put(kd,x,W.h(x,z)-dn,z,sc,b)};const hw=h.w/2+3.1,hd=h.d/2+3.4;if(r()<.75)for(let u=-hw;u<=hw;u+=.62)if(Math.abs(u-h.w*.18)>1.6)at(u,hd,.42+.08*r(),.85);const sd=r()<.5?-1:1;if(r()<.7)for(let q=-hd;q<=hd;q+=.62)at(sd*hw,q,.44+.08*r(),.85);for(let i=0;i<4;i++){const q=.4+.6*r();at((r()-.5)*2*hw,(r()<.5?-1:1)*(hd+1+r()*3),q,1,.10+.30*q)}}
  const L=[];for(const{k,l}of ch.values()){const A=new Float32Array(l.length*4),B=new Float32Array(l.length*4),bx=new THREE.Box3();l.forEach((q,i)=>{A.set(q.slice(0,4),i*4);B.set([q[4],q[5],q[6],1],i*4);bx.expandByPoint(new THREE.Vector3(q[0],q[1],q[2]))});bx.expandByScalar(3);const a=new THREE.InstancedBufferAttribute(A,4),b=new THREE.InstancedBufferAttribute(B,4);const sp=bx.getBoundingSphere(new THREE.Sphere());const ms=V[k].map(g=>{const q=new THREE.InstancedBufferGeometry();q.index=g.index;for(const n in g.attributes)q.setAttribute(n,g.attributes[n]);q.setAttribute('iA',a);q.setAttribute('iB',b);q.instanceCount=l.length;q.boundingSphere=sp;const m=new THREE.Mesh(q,mat);scene.add(m);return m});L.push({ms,c:sp.center,r:sp.radius})}
- return{update(c){for(const q of L){const d=q.c.distanceTo(c)-q.r;q.ms[0].visible=d<38;q.ms[1].visible=d>=38&&d<330}}}}
+ return{meshes:L.flatMap(q=>q.ms),update(c){const n=LITE?D.lvl?16:-99:38,f=D.lvl?330:170;for(const q of L){const d=q.c.distanceTo(c)-q.r;q.ms[0].visible=d<n;q.ms[1].visible=d>=n&&d<f}}}}

@@ -1,14 +1,14 @@
 // The rider ahead, seen from outside. Board, shoes, gloves and arms are your own rider's models lit in world space;
 // clothes and head are a soft body marched along the skeleton, so cloth creases and stretches with every pose
-import*as THREE from'three';import{mat,U,T}from'./glsl.js';import{pos,at,FACE,FINISH}from'./road.js';import{clamp,lerp,sstep,gn}from'./noise.js';
+import*as THREE from'three';import{LITE}from'./assets.js';import{mat,U,T}from'./glsl.js';import{pos,at,FACE,FINISH}from'./road.js';import{thin}from'./models.js';import{clamp,lerp,sstep,gn}from'./noise.js';
 const V=THREE.Vector3,v=(x,y,z)=>new V(x,y,z),NJ=14,ID='4.';
 // a first-person material, relit for the road: same shader, world position for the eye, air in between
 const world=(m,u)=>{const c=m.clone();for(const k in m.uniforms)c.uniforms[k]=m.uniforms[k];Object.assign(c.uniforms,U,u);if(m.uniforms.uFlex)c.uniforms.uFlex={value:0};c.fragmentShader=m.fragmentShader.replace(/O=vec4\(([\s\S]*),1\.\);\}\s*$/,`O=vec4(fog($1,vP),${ID}06);}`);return c};
 export class Leader{constructor(scene,body,R){this.R=R;this.body=body;this.vel=v(0,0,0);this.G=new THREE.Group();scene.add(this.G);this.P={};this.o={};this.J=[...Array(NJ)].map(()=>new V());
   const u=this.u={uRot:{value:new THREE.Matrix3()},uVis:{value:1},uEyeB:U.uCam,uFeet:{value:[v(0,0,0),v(0,0,0)]},uBl:{value:new THREE.Vector2()}};const mm=new Map(),W=m=>{if(!mm.has(m))mm.set(m,world(m,u));return mm.get(m)};
   this.board=body.board.clone();this.board.traverse(o=>{if(o.isMesh)o.material=W(o.material)});this.wheels=this.board.children.slice(1,5);this.G.add(this.board);
-  this.shoes=body.shoes.map(s=>{const o=s.clone();o.material=W(s.material);this.G.add(o);return o});this.gloves=body.gloves.map(s=>{const o=s.clone();o.material=world(s.material,u);this.G.add(o);return o});
-  this.arms=[0,1].map(()=>{const t=body.mkTube(W(body.arms[0].o.material),20,22);body.scene.remove(t.o);this.G.add(t.o);return t});
+  this.shoes=body.shoes.map(s=>{const o=s.clone();o.geometry=thin(s.geometry,LITE?.007:.0045);o.material=W(s.material);this.G.add(o);return o});this.gloves=body.gloves.map(s=>{const o=s.clone();o.geometry=thin(s.geometry,LITE?.006:.004);o.material=world(s.material,u);this.G.add(o);return o});
+  this.arms=[0,1].map(()=>{const t=body.mkTube(W(body.arms[0].o.material),LITE?12:20,LITE?14:22);body.scene.remove(t.o);this.G.add(t.o);return t});
   const su={uJ:{value:this.J},uXp:{value:v(1,0,0)},uXc:{value:v(1,0,0)},uHf:{value:v(0,0,-1)},uHu:{value:v(0,1,0)},uBow:{value:.05},uHem:{value:0},uTk:{value:0},uInv:{value:new THREE.Matrix4()},uPM:{value:null},uLo:{value:v(0,0,0)},uHi:{value:v(0,0,0)},uSp:{value:0},uVis:u.uVis,uDn:{value:T('denim_fabric','nr')}};this.su=su;
   this.m=mat({uniforms:su,side:1,vs:`out vec3 vL;uniform vec3 uLo,uHi;void main(){vL=mix(uLo,uHi,position+.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(vL,1.);}`,fs:`uniform vec3 uJ[${NJ}],uXp,uXc,uHf,uHu,uLo,uHi;uniform float uBow,uSp,uVis,uHem,uTk;uniform mat4 uPM,uInv;uniform mat4 modelMatrix;uniform sampler2D uDn;in vec3 vL;
    float smn(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -41,8 +41,8 @@ export class Leader{constructor(scene,body,R){this.R=R;this.body=body;this.vel=v
     float st=max(abs(length(m.xy*vec2(1.,.80)-vec2(0.,-.018))-.094)-.003,abs(m.z-.018-.25*(m.y+.05))-.009);st=max(st,m.y+.03);r=u2(r,vec2(st,6.));return r;}
    void main(){vec3 ro=(uInv*vec4(uCam,1.)).xyz,rd=normalize(vL-ro);vec3 a=(uLo-ro)/rd,b=(uHi-ro)/rd;vec3 mn=min(a,b),mx=max(a,b);float t=max(max(mn.x,max(mn.y,mn.z)),0.),t1=min(mx.x,min(mx.y,mx.z));float px=.00045*length(vL-ro);
     // march, normal and occlusion share one loop: the body is written out once per call, and seven copies took half a minute to compile
-    vec2 d=vec2(1.);vec3 p=ro+rd*t,q=p,n=vec3(0.),kk=vec3(1.,-1.,-1.);float ep=.002,ao=1.;int ph=0;for(int i=0;i<71;i++){vec2 h=map(q);
-     if(ph==0){d=h;if(t>t1)break;if(h.x<px||i>=63){if(h.x>max(px*2.5,.004))break;p=q;ep=max(.0018,px*1.2);ph=1;q=p+kk*ep;}else{t+=max(h.x*.78,px*.5);q=ro+rd*t;}}
+    vec2 d=vec2(1.);vec3 p=ro+rd*t,q=p,n=vec3(0.),kk=vec3(1.,-1.,-1.);float ep=.002,ao=1.;int ph=0;for(int i=0;i<${LITE?44:71};i++){vec2 h=map(q);
+     if(ph==0){d=h;if(t>t1)break;if(h.x<px||i>=${LITE?36:63}){if(h.x>max(px*2.5,.004))break;p=q;ep=max(.0018,px*1.2);ph=1;q=p+kk*ep;}else{t+=max(h.x*${LITE?'.92':'.78'},px*.5);q=ro+rd*t;}}
      else if(ph<5){n+=kk*h.x;ph++;if(ph==5){n=normalize(n);q=p+n*.10;}else{kk=ph==2?vec3(-1.,-1.,1.):ph==3?vec3(-1.,1.,-1.):vec3(1.);q=p+kk*ep;}}
      else if(ph==5){ao=clamp(.30+.70*h.x/.10,0.,1.);ph=6;q=p+n*.03;}else{ao=min(ao,clamp(.45+.55*h.x/.03,0.,1.));ph=7;break;}}
     if(ph<7)discard;ao*=mix(.62,1.,smoothstep(0.,.6,p.y));if(dot(n,-rd)<0.)n=normalize(n-rd*dot(n,rd)*1.02);
